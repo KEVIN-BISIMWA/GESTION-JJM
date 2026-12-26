@@ -1,0 +1,237 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profilePath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function hasActiveProfile() {
+      return signedIn()
+        && exists(profilePath(request.auth.uid))
+        && get(profilePath(request.auth.uid)).data.active == true;
+    }
+
+    function profile() {
+      return get(profilePath(request.auth.uid)).data;
+    }
+
+    function isOwner() {
+      return hasActiveProfile() && profile().role == 'owner';
+    }
+
+    function canAccessBranch(branchId) {
+      return isOwner()
+        || (hasActiveProfile() && profile().branchId == branchId);
+    }
+
+    function canManageBranch(branchId) {
+      return isOwner()
+        || (hasActiveProfile()
+          && profile().role == 'manager'
+          && profile().branchId == branchId);
+    }
+
+    function canCreateBranch(branchId) {
+      return isOwner()
+        || (hasActiveProfile()
+          && profile().branchId == branchId
+          && profile().role in ['manager', 'employee']);
+    }
+
+    function validBranchRecord(branchId) {
+      return request.resource.data.location == branchId;
+    }
+
+    function validCreator() {
+      return isOwner() || request.resource.data.createdBy == request.auth.uid;
+    }
+
+    function validPhoto(data) {
+      return !('photo' in data)
+        || (data.photo is string && data.photo.size() <= 200000);
+    }
+
+    function validContactEmail(data) {
+      return !('contactEmail' in data)
+        || (data.contactEmail is string && data.contactEmail.size() <= 254);
+    }
+
+    function validSelfProfileUpdate() {
+      return signedIn()
+        && request.auth.uid == resource.id
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName', 'photo', 'contactEmail', 'updatedAt'
+        ])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 100
+        && validContactEmail(request.resource.data)
+        && validPhoto(request.resource.data);
+    }
+
+    function validStockMovement(branchId, movementId) {
+      let movement = request.resource.data;
+      let productPath = /databases/$(database)/documents/branches/$(branchId)/products/$(movement.productId);
+      let oldProduct = get(productPath).data;
+      let newProduct = getAfter(productPath).data;
+      return movement.type in ['sale', 'purchase']
+        && movement.productId is string
+        && movement.quantity is int
+        && movement.quantity > 0
+        && movement.location == branchId
+        && exists(productPath)
+        && existsAfter(productPath)
+        && newProduct.lastStockEventId == movementId
+        && ((movement.type == 'sale'
+            && oldProduct.stock >= movement.quantity
+            && newProduct.stock == oldProduct.stock - movement.quantity)
+          || (movement.type == 'purchase'
+            && movement.unitPrice is number
+            && movement.unitPrice >= 0
+            && newProduct.stock == oldProduct.stock + movement.quantity
+            && newProduct.cost == movement.unitPrice));
+    }
+
+    function validStockProductUpdate(branchId, productId) {
+      let movementId = request.resource.data.lastStockEventId;
+      let movementPath = /databases/$(database)/documents/branches/$(branchId)/movements/$(movementId);
+      let movement = getAfter(movementPath).data;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'stock', 'cost', 'lastStockEventId'
+        ])
+        && movementId is string
+        && existsAfter(movementPath)
+        && movement.productId == productId
+        && movement.location == branchId
+        && movement.createdBy == request.auth.uid
+        && movement.quantity is int
+        && movement.quantity > 0
+        && request.resource.data.stock is int
+        && request.resource.data.stock >= 0
+        && ((movement.type == 'sale'
+            && request.resource.data.stock == resource.data.stock - movement.quantity
+            && !('cost' in request.resource.data.diff(resource.data).affectedKeys()))
+          || (movement.type == 'purchase'
+            && movement.unitPrice is number
+            && movement.unitPrice >= 0
+            && request.resource.data.stock == resource.data.stock + movement.quantity
+            && request.resource.data.cost == movement.unitPrice));
+    }
+
+    match /users/{uid} {
+      allow get: if (signedIn() && request.auth.uid == uid) || isOwner();
+      allow list: if isOwner();
+      allow create: if isOwner()
+        && uid != request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'displayName', 'role', 'branchId', 'active', 'photo', 'contactEmail', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.displayName is string
+        && request.resource.data.role in ['manager', 'employee']
+        && request.resource.data.branchId in ['BUKAVU', 'KINSHASA']
+        && request.resource.data.active is bool
+        && validContactEmail(request.resource.data)
+        && validPhoto(request.resource.data);
+      allow update: if (isOwner()
+          && uid != request.auth.uid
+          && request.resource.data.keys().hasOnly([
+            'displayName', 'role', 'branchId', 'active', 'photo', 'contactEmail', 'createdAt', 'updatedAt'
+          ])
+          && request.resource.data.displayName is string
+          && request.resource.data.role in ['manager', 'employee']
+          && request.resource.data.branchId in ['BUKAVU', 'KINSHASA']
+          && request.resource.data.active is bool
+          && validContactEmail(request.resource.data)
+          && validPhoto(request.resource.data))
+        || validSelfProfileUpdate();
+      allow delete: if false;
+    }
+
+    match /branches/{branchId} {
+      allow read: if canAccessBranch(branchId);
+      allow create, update, delete: if isOwner();
+
+      match /products/{productId} {
+        allow read: if canAccessBranch(branchId);
+        allow create: if canCreateBranch(branchId)
+          && validBranchRecord(branchId)
+          && validCreator()
+          && request.resource.data.stock is int
+          && request.resource.data.stock >= 0
+          && (isOwner() || request.resource.data.stock == 0)
+          && validPhoto(request.resource.data);
+        allow delete: if isOwner();
+        allow update: if isOwner()
+          || (canCreateBranch(branchId)
+            && validBranchRecord(branchId)
+            && validStockProductUpdate(branchId, productId)
+            && validPhoto(request.resource.data));
+      }
+
+      match /customers/{customerId} {
+        allow read: if canAccessBranch(branchId);
+        allow create: if canCreateBranch(branchId)
+          && validBranchRecord(branchId)
+          && validCreator();
+        allow update: if isOwner()
+          && validBranchRecord(branchId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'firstName', 'lastName', 'matricule', 'phone', 'address',
+            'function', 'department', 'updatedAt'
+          ]);
+        allow delete: if isOwner();
+      }
+
+      match /movements/{movementId} {
+        allow read: if canAccessBranch(branchId);
+        allow create: if canCreateBranch(branchId)
+          && validBranchRecord(branchId)
+          && validCreator()
+          && request.resource.data.type in [
+            'sale', 'purchase', 'debt-addition', 'debt-payment'
+          ]
+          && (request.resource.data.type in ['sale', 'purchase']
+            ? validStockMovement(branchId, movementId)
+            : true);
+        allow update, delete: if isOwner();
+      }
+
+      match /expenses/{expenseId} {
+        allow read: if canAccessBranch(branchId);
+        allow create: if canCreateBranch(branchId)
+          && validBranchRecord(branchId)
+          && validCreator()
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0;
+        allow update: if isOwner()
+          && validBranchRecord(branchId);
+        allow delete: if isOwner();
+      }
+
+      match /notifications/{notificationId} {
+        allow read: if canAccessBranch(branchId);
+        allow create: if canCreateBranch(branchId)
+          && request.resource.data.location == branchId
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.createdBy == request.auth.uid;
+        allow update, delete: if isOwner();
+      }
+    }
+
+    match /settings/{settingId} {
+      allow read: if hasActiveProfile();
+      allow create, update, delete: if isOwner();
+
+      match /notifications/{notificationId} {
+        allow read: if isOwner();
+        allow create: if isOwner()
+          && request.resource.data.location == 'Toutes les boutiques'
+          && request.resource.data.userId == request.auth.uid;
+        allow update, delete: if isOwner();
+      }
+    }
+  }
+}
