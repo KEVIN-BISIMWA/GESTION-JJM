@@ -32,6 +32,7 @@
 		.login-kicker { display: inline-block; margin-bottom: 15px; color: var(--green); font-size: 10px; font-weight: 800; letter-spacing: 1.5px; }
 		.login-card h2 { margin: 0; font-size: clamp(29px, 4vw, 36px); }
 		.login-card > .subtle { margin: 9px 0 28px; font-size: 13px; }
+		.startup-error { width: min(100%, 430px); margin: 14px 0 0; padding: 13px 15px; border: 1px solid #edc0b9; border-radius: 9px; background: #fff2ef; color: #8e382f; font-size: 13px; line-height: 1.5; }
 		.login-card .field { margin: 0 0 19px; gap: 8px; }
 		.login-card .field label { font-size: 12px; }
 		.login-card .field input, .login-card .field select { min-height: 48px; border-color: #dce5dc; border-radius: 10px; background: #fcfdfb; }

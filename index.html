@@ -39,6 +39,7 @@
 				</div>
 				<button class="btn" type="submit">Ouvrir la session <span aria-hidden="true">→</span></button>
 			</form>
+			<p class="startup-error hidden" id="startupError" role="alert">L’application est momentanément indisponible. Contactez la responsable.</p>
 		</div>
 	</section>
 
@@ -78,6 +79,6 @@
 	<dialog id="modal"><div class="modal-head"><div><h3 id="modalTitle"></h3><p id="modalSubtitle"></p></div><button class="modal-close" type="button" data-close aria-label="Fermer">×</button></div><div class="modal-body" id="modalBody"></div></dialog>
 	<div class="welcome-overlay hidden" id="welcomeOverlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle"><section class="welcome-card"><button class="welcome-close" id="welcomeClose" type="button" aria-label="Fermer">×</button><div class="welcome-applause" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/><path d="m12 6 .5 1 1 .2-.75.7.18 1-.93-.5-.9.5.17-1-.74-.7 1-.2L12 6Z"/></svg></div><h2 id="welcomeTitle">Félicitations, Maman Nathalie !</h2><p>Encaissements du mois</p><div class="welcome-branches"><div><span>Bukavu</span><strong id="welcomeBukavu">0 $</strong></div><div><span>Kinshasa</span><strong id="welcomeKinshasa">0 $</strong></div></div><strong class="welcome-total" id="welcomeTotal">0 $</strong></section></div>
 	<div class="toast" id="toast" role="status" aria-live="polite"></div>
-	<script type="module" src="/script.js"></script>
+	<script type="module" src="/bootstrap.js"></script>
 </body>
 </html>

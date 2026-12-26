@@ -2509,7 +2509,7 @@
 			if (document.getElementById('modal').open) closeModal();
 		});
 		if ('serviceWorker' in navigator) {
-			void navigator.serviceWorker.register('/sw.js').catch(error => {
+			void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(error => {
 				console.error('Le service worker n’a pas pu être installé.', error);
 			});
 		}

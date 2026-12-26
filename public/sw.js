@@ -1,5 +1,8 @@
-const CACHE_NAME = 'jjm-shop-shell-v8';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/logo-jjm.png'];
+const CACHE_NAME = 'jjm-shop-shell-v9';
+const APP_BASE = new URL('./', self.registration.scope);
+const OFFLINE_INDEX = new URL('index.html', APP_BASE).toString();
+const APP_SHELL = ['', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo-jjm.png']
+	.map(path => new URL(path, APP_BASE).toString());
 
 self.addEventListener('install', event => {
 	event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
@@ -24,10 +27,10 @@ self.addEventListener('fetch', event => {
 		event.respondWith(fetch(request).then(response => {
 			if (response.ok) {
 				const copy = response.clone();
-				void caches.open(CACHE_NAME).then(cache => cache.put('/index.html', copy));
+				void caches.open(CACHE_NAME).then(cache => cache.put(OFFLINE_INDEX, copy));
 			}
 			return response;
-		}).catch(async () => (await caches.match('/index.html')) || caches.match('/')));
+		}).catch(async () => (await caches.match(OFFLINE_INDEX)) || caches.match(APP_BASE.href)));
 		return;
 	}
 
