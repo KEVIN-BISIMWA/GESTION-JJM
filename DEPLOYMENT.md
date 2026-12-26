@@ -17,13 +17,13 @@ Importez le dépôt et utilisez la commande de build `npm run build` et le dossi
 Le fichier `.env.local` déjà présent sur votre ordinateur contient les valeurs locales et est ignoré par Git. Vous pouvez l’envoyer directement à Vercel avec le CLI, sans afficher les valeurs dans le terminal :
 
 ```powershell
-npx vercel@latest login
-npx vercel@latest link
-npx vercel@latest env set --file .env.local --environment production,preview,development
-npx vercel@latest env list
+npx.cmd vercel@latest login
+npx.cmd vercel@latest link
+npx.cmd vercel@latest env set --file .env.local --environment production,preview,development
+npx.cmd vercel@latest env list
 ```
 
-Choisissez le projet `gestion-jjm` pendant `vercel link`. La commande `env set` nécessite une version récente du CLI; `@latest` l’utilise. Après avoir configuré les variables, Vercel redéploie automatiquement après un push Git connecté. Sinon, lancez `npx vercel@latest --prod`.
+Choisissez le projet lié à `gestion-jjm` pendant `vercel link`. La commande `env set` nécessite une version récente du CLI; `@latest` l’utilise. Après avoir configuré les variables, Vercel redéploie automatiquement après un push Git connecté. Sinon, lancez `npx.cmd vercel@latest --prod`.
 
 Ne publiez jamais `.env.local` dans Git. Si la configuration Firebase manque, l’application affiche un message de disponibilité au lieu d’une page vide.
 
