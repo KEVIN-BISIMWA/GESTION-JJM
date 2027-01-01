@@ -31,6 +31,7 @@ export const ACCOUNT_EMAILS = {
 const BRANCHES = ['BUKAVU', 'KINSHASA'];
 const COLLECTIONS = ['products', 'customers', 'movements', 'expenses', 'notifications'];
 const DEFAULT_DEPARTMENTS = ['Choristes', 'Bashamuka', 'Mamans', 'Jeunesses', 'Pasteurs', 'Shemansi', 'Protocoles', 'Évangélistes', 'Autres'];
+const DEFAULT_CATEGORIES = ['Chemises', 'Pantalons', 'Chaussures', 'Robes', 'T-shirts', 'Vestes', 'Accessoires', 'Autres'];
 
 function isNetworkUnavailable(error) {
 	return ['unavailable', 'deadline-exceeded', 'network-request-failed'].includes(error?.code);
@@ -207,6 +208,8 @@ function emptyDatabase() {
 		notifications: [],
 		departments: DEFAULT_DEPARTMENTS.slice(),
 		departmentsDocumentExists: false,
+		categories: DEFAULT_CATEGORIES.slice(),
+		categoriesDocumentExists: false,
 		nextId: 1
 	};
 }
@@ -236,6 +239,12 @@ export async function loadWorkspace(profile) {
 		database.departments = departmentsSnapshot.data().items;
 		database.departmentsDocumentExists = true;
 	}
+	const categoriesRef = doc(db, 'settings', 'categories');
+	const categoriesSnapshot = await readWithCache(() => getDoc(categoriesRef), () => getDocFromCache(categoriesRef));
+	if (categoriesSnapshot.exists() && Array.isArray(categoriesSnapshot.data().items)) {
+		database.categories = categoriesSnapshot.data().items;
+		database.categoriesDocumentExists = true;
+	}
 
 	if (profile.role === 'owner') {
 		const notificationsRef = collection(db, 'settings', 'global', 'notifications');
@@ -254,9 +263,11 @@ export function watchWorkspace(profile, onUpdate, onError, onProfileRevoked) {
 		Object.fromEntries(COLLECTIONS.map(name => [name, []]))
 	]));
 	const ready = new Set();
-	const expected = branches.length * COLLECTIONS.length + 1 + (profile.role === 'owner' ? 1 : 0);
+	const expected = branches.length * COLLECTIONS.length + 2 + (profile.role === 'owner' ? 1 : 0);
 	let departments = DEFAULT_DEPARTMENTS.slice();
 	let departmentsDocumentExists = false;
+	let categories = DEFAULT_CATEGORIES.slice();
+	let categoriesDocumentExists = false;
 	let globalNotifications = [];
 	const unsubscribe = [];
 
@@ -268,6 +279,8 @@ export function watchWorkspace(profile, onUpdate, onError, onProfileRevoked) {
 		}
 		database.departments = departments;
 		database.departmentsDocumentExists = departmentsDocumentExists;
+		database.categories = categories;
+		database.categoriesDocumentExists = categoriesDocumentExists;
 		database.notifications.push(...globalNotifications);
 		onUpdate(database);
 	};
@@ -287,6 +300,12 @@ export function watchWorkspace(profile, onUpdate, onError, onProfileRevoked) {
 		departmentsDocumentExists = snapshot.exists();
 		departments = snapshot.exists() && Array.isArray(snapshot.data().items) ? snapshot.data().items : DEFAULT_DEPARTMENTS.slice();
 		ready.add('settings/departments');
+		publish();
+	}, onError));
+	unsubscribe.push(onSnapshot(doc(db, 'settings', 'categories'), snapshot => {
+		categoriesDocumentExists = snapshot.exists();
+		categories = snapshot.exists() && Array.isArray(snapshot.data().items) ? snapshot.data().items : DEFAULT_CATEGORIES.slice();
+		ready.add('settings/categories');
 		publish();
 	}, onError));
 
@@ -321,7 +340,9 @@ export function prepareWorkspaceChanges(current, baseline, profile) {
 		expenses: current.expenses,
 		notifications: current.notifications,
 		departments: current.departments,
-		departmentsDocumentExists: current.departmentsDocumentExists
+		departmentsDocumentExists: current.departmentsDocumentExists,
+		categories: current.categories,
+		categoriesDocumentExists: current.categoriesDocumentExists
 	});
 	return makeDocumentChanges(snapshot, baseline, profile).map(({ ref, before, after }) => ({
 		path: ref.path,
@@ -333,6 +354,7 @@ export function prepareWorkspaceChanges(current, baseline, profile) {
 function isAllowedChangePath(path, profile) {
 	const parts = path.split('/');
 	if (parts.length === 2 && parts[0] === 'settings' && parts[1] === 'departments') return profile.role === 'owner';
+	if (parts.length === 2 && parts[0] === 'settings' && parts[1] === 'categories') return profile.role === 'owner';
 	if (parts.length === 4 && parts[0] === 'settings' && parts[1] === 'global' && parts[2] === 'notifications') return profile.role === 'owner';
 	return parts.length === 4
 		&& parts[0] === 'branches'
@@ -460,6 +482,13 @@ function makeDocumentChanges(current, baseline, profile) {
 			after: { items: clean(current.departments) }
 		});
 	}
+	if (!sameValue(current.categories, baseline.categories)) {
+		changes.push({
+			ref: doc(db, 'settings', 'categories'),
+			before: baseline.categoriesDocumentExists ? { items: baseline.categories } : null,
+			after: { items: clean(current.categories) }
+		});
+	}
 
 	return changes;
 }
@@ -472,7 +501,9 @@ export async function persistWorkspace(current, baseline, profile) {
 		expenses: current.expenses,
 		notifications: current.notifications,
 		departments: current.departments,
-		departmentsDocumentExists: current.departmentsDocumentExists
+		departmentsDocumentExists: current.departmentsDocumentExists,
+		categories: current.categories,
+		categoriesDocumentExists: current.categoriesDocumentExists
 	});
 	const changes = makeDocumentChanges(snapshot, baseline, profile);
 	if (!changes.length) return snapshot;
@@ -483,6 +514,7 @@ export async function persistWorkspace(current, baseline, profile) {
 	})), profile);
 
 	snapshot.departmentsDocumentExists = true;
+	snapshot.categoriesDocumentExists = true;
 	return snapshot;
 }
 

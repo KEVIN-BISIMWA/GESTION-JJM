@@ -4,8 +4,8 @@
 		import { readOfflineWorkspace, writeOfflineWorkspace } from './offline-store.js';
 		const STORAGE_KEY = 'jjm-shop-database-v1';
 		const SESSION_KEY = 'jjm-shop-session-v1';
-		const LABELS = { dashboard: 'Tableau de bord', products: 'Articles', sales: 'Ventes', purchases: 'Achats', expenses: 'Dépenses', profits: 'Bénéfices', customers: 'Clients', debts: 'Dettes', reminders: 'Rappels de dettes', reports: 'Rapports', regulations: 'Règlement intérieur', settings: 'Paramètres', admin: 'Administration' };
-		const RESTRICTED_ACTIONS = new Set(['toggle-team-member', 'reset-team-password', 'delete-notification', 'edit-product', 'delete-product', 'edit-customer', 'delete-customer', 'add-department', 'edit-department', 'delete-department', 'edit-expense', 'delete-expense', 'edit-purchase', 'delete-purchase', 'edit-sale', 'delete-sale', 'edit-debt-movement', 'delete-debt-movement']);
+		const LABELS = { dashboard: 'Tableau de bord', products: 'Articles', categories: 'Catégories', sales: 'Ventes', purchases: 'Achats', expenses: 'Dépenses', profits: 'Bénéfices', customers: 'Clients', debts: 'Dettes', reminders: 'Rappels de dettes', reports: 'Rapports', regulations: 'Règlement intérieur', settings: 'Paramètres', admin: 'Administration' };
+		const RESTRICTED_ACTIONS = new Set(['toggle-team-member', 'reset-team-password', 'delete-notification', 'edit-product', 'delete-product', 'edit-customer', 'delete-customer', 'add-department', 'edit-department', 'delete-department', 'add-category', 'edit-category', 'delete-category', 'edit-expense', 'delete-expense', 'edit-purchase', 'delete-purchase', 'edit-sale', 'delete-sale', 'edit-debt-movement', 'delete-debt-movement']);
 		const database = loadDatabase();
 		initializeInvoiceNumbers();
 		let activeUser = null;
@@ -37,9 +37,9 @@
 					delete saved.passwords;
 					localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
 				}
-				return { products: saved.products || [], customers: saved.customers || [], movements: saved.movements || [], expenses: saved.expenses || [], notifications: saved.notifications || [], departments: saved.departments || ['Choristes', 'Bashamuka', 'Mamans', 'Jeunesses', 'Pasteurs', 'Shemansi', 'Protocoles', 'Évangélistes', 'Autres'], nextId: saved.nextId || 1 };
+				return { products: saved.products || [], customers: saved.customers || [], movements: saved.movements || [], expenses: saved.expenses || [], notifications: saved.notifications || [], departments: saved.departments || ['Choristes', 'Bashamuka', 'Mamans', 'Jeunesses', 'Pasteurs', 'Shemansi', 'Protocoles', 'Évangélistes', 'Autres'], categories: saved.categories || ['Chemises', 'Pantalons', 'Chaussures', 'Robes', 'T-shirts', 'Vestes', 'Accessoires', 'Autres'], nextId: saved.nextId || 1 };
 			} catch (error) {
-				return { products: [], customers: [], movements: [], expenses: [], notifications: [], departments: ['Choristes', 'Bashamuka', 'Mamans', 'Jeunesses', 'Pasteurs', 'Shemansi', 'Protocoles', 'Évangélistes', 'Autres'], nextId: 1 };
+				return { products: [], customers: [], movements: [], expenses: [], notifications: [], departments: ['Choristes', 'Bashamuka', 'Mamans', 'Jeunesses', 'Pasteurs', 'Shemansi', 'Protocoles', 'Évangélistes', 'Autres'], categories: ['Chemises', 'Pantalons', 'Chaussures', 'Robes', 'T-shirts', 'Vestes', 'Accessoires', 'Autres'], nextId: 1 };
 			}
 		}
 		function cloneData(value) { return JSON.parse(JSON.stringify(value)); }
@@ -113,6 +113,10 @@
 			if (changes.some(change => change.path === 'settings/departments')) {
 				snapshot.departmentsDocumentExists = true;
 				database.departmentsDocumentExists = true;
+			}
+			if (changes.some(change => change.path === 'settings/categories')) {
+				snapshot.categoriesDocumentExists = true;
+				database.categoriesDocumentExists = true;
 			}
 			if (!changes.length) {
 				cloudBaseline = cloneData(snapshot);
@@ -484,7 +488,7 @@
 			regulationsContent = null;
 			clearTimeout(welcomeTimer);
 			document.getElementById('welcomeOverlay').classList.add('hidden');
-			replaceDatabase({ products: [], customers: [], movements: [], expenses: [], notifications: [], departments: ['Choristes', 'Bashamuka', 'Mamans', 'Jeunesses', 'Pasteurs', 'Shemansi', 'Protocoles', 'Évangélistes', 'Autres'], departmentsDocumentExists: false, nextId: 1 });
+			replaceDatabase({ products: [], customers: [], movements: [], expenses: [], notifications: [], departments: ['Choristes', 'Bashamuka', 'Mamans', 'Jeunesses', 'Pasteurs', 'Shemansi', 'Protocoles', 'Évangélistes', 'Autres'], departmentsDocumentExists: false, categories: ['Chemises', 'Pantalons', 'Chaussures', 'Robes', 'T-shirts', 'Vestes', 'Accessoires', 'Autres'], categoriesDocumentExists: false, nextId: 1 });
 			activePage = 'dashboard';
 			document.getElementById('app').style.display = 'none';
 			document.body.classList.remove('auth-pending');
@@ -647,7 +651,7 @@
 		function renderPage() {
 			document.querySelector('.topbar-title').textContent = `GESTION JJM SHOP · ${LABELS[activePage]}`;
 			document.querySelectorAll('#nav button, #mobileBottomNav button').forEach(button => button.classList.toggle('active', button.dataset.page === activePage));
-			const renderers = { dashboard: renderDashboard, products: renderProducts, sales: renderSales, purchases: renderPurchases, expenses: renderExpenses, profits: renderProfits, customers: renderCustomers, debts: renderDebts, reminders: renderReminders, reports: renderReports, regulations: renderRegulations, settings: renderSettings, admin: renderAdmin };
+			const renderers = { dashboard: renderDashboard, products: renderProducts, categories: renderCategories, sales: renderSales, purchases: renderPurchases, expenses: renderExpenses, profits: renderProfits, customers: renderCustomers, debts: renderDebts, reminders: renderReminders, reports: renderReports, regulations: renderRegulations, settings: renderSettings, admin: renderAdmin };
 			document.getElementById('content').innerHTML = renderers[activePage]();
 			if (activePage === 'settings') bindSettingsForms();
 		}
@@ -751,8 +755,12 @@
 		}
 		function renderProducts() {
 			const products = visibleItems(database.products);
-			const rows = products.length ? products.map(item => `<tr ${listItemAttributes(item.name, item.price, item.stock)}><td>${item.photo && item.photo.startsWith('data:image/') ? `<button class="product-photo-button" type="button" data-action="product-photo" data-id="${escapeHtml(item.id)}" aria-label="Agrandir la photo de ${escapeHtml(item.name)}"><img class="product-photo" src="${escapeHtml(item.photo)}" alt=""></button>` : '—'}</td><td><span class="row-title">${escapeHtml(item.name)}</span><div class="row-sub">${escapeHtml(item.category || 'Sans catégorie')}</div></td><td>${escapeHtml(item.sku || item.barcode || '—')}</td><td>${escapeHtml(item.size || '—')} / ${escapeHtml(item.color || '—')}</td><td>${item.stock}</td><td>${money(item.price)}</td><td>${escapeHtml(item.location)}</td><td>${recordActions(item.id, 'product-info', 'edit-product', 'delete-product')}</td></tr>`).join('') : emptyRow(8, 'Aucun article. Ajoutez vos premières références au stock.');
-			return `${heading('Articles', 'Catalogue et niveaux de stock.', `<button class="btn secondary" data-action="print-products">↓ Imprimer les articles</button><button class="btn" data-action="product">＋ Nouvel article</button>`)}<section class="panel"><div class="panel-head"><h3>${products.length} référence(s)</h3>${listControls('productRows', 'Nom, code, catégorie…', 'Rechercher un article', true)}</div><div class="table-wrap"><table><thead><tr><th>Photo</th><th>Article</th><th>Code / code-barres</th><th>Taille / couleur</th><th>Stock</th><th>Prix de vente</th><th>Boutique</th><th>Actions</th></tr></thead><tbody id="productRows">${rows}</tbody></table></div></section>`;
+			const selectedCategory = sessionStorage.getItem('jjm-shop-category-filter') || '';
+			const categoryNames = [...new Set([...database.categories, ...products.map(item => item.category).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'fr'));
+			const categoryFilter = `<select class="list-sort" id="productCategoryFilter" aria-label="Filtrer par catégorie"><option value="">Toutes les catégories</option>${categoryNames.map(category => `<option value="${escapeHtml(category)}"${category === selectedCategory ? ' selected' : ''}>${escapeHtml(category)}</option>`).join('')}</select>`;
+			const filtered = selectedCategory ? products.filter(item => item.category === selectedCategory) : products;
+			const rows = filtered.length ? filtered.map(item => `<tr ${listItemAttributes(item.name, item.price, item.stock)}><td>${item.photo && item.photo.startsWith('data:image/') ? `<button class="product-photo-button" type="button" data-action="product-photo" data-id="${escapeHtml(item.id)}" aria-label="Agrandir la photo de ${escapeHtml(item.name)}"><img class="product-photo" src="${escapeHtml(item.photo)}" alt=""></button>` : '—'}</td><td><span class="row-title">${escapeHtml(item.name)}</span><div class="row-sub">${escapeHtml(item.category || 'Sans catégorie')}</div></td><td>${escapeHtml(item.sku || item.barcode || '—')}</td><td>${escapeHtml(item.size || '—')} / ${escapeHtml(item.color || '—')}</td><td>${item.stock}</td><td>${money(item.price)}</td><td>${escapeHtml(item.location)}</td><td>${recordActions(item.id, 'product-info', 'edit-product', 'delete-product')}</td></tr>`).join('') : emptyRow(8, 'Aucun article ne correspond à ce filtre.');
+			return `${heading('Articles', 'Catalogue et niveaux de stock.', `<button class="btn secondary" data-action="print-products">↓ Imprimer les articles</button><button class="btn" data-action="product">＋ Nouvel article</button>`)}<section class="panel"><div class="panel-head"><h3>${filtered.length} référence(s)</h3><div class="list-tools">${categoryFilter}${listControls('productRows', 'Nom, code, catégorie…', 'Rechercher un article', true)}</div></div><div class="table-wrap"><table><thead><tr><th>Photo</th><th>Article</th><th>Code / code-barres</th><th>Taille / couleur</th><th>Stock</th><th>Prix de vente</th><th>Boutique</th><th>Actions</th></tr></thead><tbody id="productRows">${rows}</tbody></table></div></section>`;
 		}
 		function renderSales() {
 			const movements = visibleItems(database.movements).filter(item => item.type === 'sale').sort((a, b) => b.createdAt - a.createdAt);
@@ -1229,6 +1237,46 @@
 		function departmentOptions(selected = '') {
 			return `<option value="">Sélectionner un département...</option>${database.departments.map(department => `<option value="${escapeHtml(department)}"${department === selected ? ' selected' : ''}>${escapeHtml(department)}</option>`).join('')}`;
 		}
+		function categoryOptions(selected = '') {
+			const names = [...new Set([...database.categories, selected].filter(Boolean))];
+			return `<option value="">Sans catégorie</option>${names.map(category => `<option value="${escapeHtml(category)}"${category === selected ? ' selected' : ''}>${escapeHtml(category)}</option>`).join('')}`;
+		}
+		function categoryForm(index = null) {
+			if (!isOwner()) { showToast('Seule Maman Nathalie peut gérer les catégories.'); return; }
+			const category = index !== null ? database.categories[index] : null;
+			openModal(category ? 'Modifier la catégorie' : 'Ajouter une catégorie', 'Cette catégorie sera disponible dans les fiches articles.', `<form id="categoryForm"><div class="field"><label>Nom de la catégorie *</label><input name="category" required value="${escapeHtml(category || '')}" placeholder="Ex. Chemises"></div><div class="form-actions"><button type="button" class="btn secondary" data-close>Annuler</button><button type="submit" class="btn">${category ? 'Enregistrer les modifications' : 'Ajouter la catégorie'}</button></div></form>`);
+			document.getElementById('categoryForm').addEventListener('submit', async event => {
+				event.preventDefault();
+				const name = String(new FormData(event.currentTarget).get('category') || '').trim();
+				if (!name) { showToast('Saisissez le nom de la catégorie.'); return; }
+				const duplicate = database.categories.some((item, itemIndex) => item.toLowerCase() === name.toLowerCase() && itemIndex !== index);
+				if (duplicate) { showToast('Cette catégorie existe déjà.'); return; }
+				if (index !== null) {
+					const previousName = database.categories[index];
+					database.categories[index] = name;
+					database.products.forEach(product => { if (product.category === previousName) product.category = name; });
+					addNotification('Catégorie modifiée', `${previousName} → ${name}`, 'Toutes les boutiques');
+				} else {
+					database.categories.push(name);
+					addNotification('Catégorie ajoutée', name, 'Toutes les boutiques');
+				}
+				await persistTableChange(index !== null ? 'Catégorie modifiée.' : 'Catégorie ajoutée.', { closeDialog: true });
+			});
+		}
+		async function deleteCategory(index) {
+			if (!isOwner()) { showToast('Seule Maman Nathalie peut gérer les catégories.'); return; }
+			const category = database.categories[index];
+			if (!category) return;
+			if (!window.confirm(`Supprimer la catégorie « ${category} » ? Elle sera retirée des articles concernés.`)) return;
+			database.categories.splice(index, 1);
+			database.products.forEach(product => { if (product.category === category) delete product.category; });
+			addNotification('Catégorie supprimée', category, 'Toutes les boutiques');
+			await persistTableChange('Catégorie supprimée.');
+		}
+		function renderCategories() {
+			const rows = database.categories.length ? database.categories.map((category, index) => `<tr><td><span class="row-title">${escapeHtml(category)}</span></td><td>${database.products.filter(product => product.category === category).length}</td><td>${isOwner() ? `<div class="table-actions"><button class="icon-action icon-action-edit" type="button" data-action="edit-category" data-index="${index}" title="Modifier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button><button class="icon-action icon-action-delete" type="button" data-action="delete-category" data-index="${index}" title="Supprimer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/></svg></button></div>` : 'Lecture seule'}</td></tr>`).join('') : emptyRow(3, 'Aucune catégorie.');
+			return `${heading('Catégories', 'Organisez les articles par catégorie.', isOwner() ? '<button class="btn" data-action="add-category">＋ Ajouter une catégorie</button>' : '')}<section class="panel"><div class="panel-head"><h3>${database.categories.length} catégorie(s)</h3></div><div class="table-wrap"><table><thead><tr><th>Catégorie</th><th>Articles associés</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+		}
 		function departmentForm(index = null) {
 			if (!isOwner()) { showToast('Seule Maman Nathalie peut gérer les départements.'); return; }
 			const department = index !== null ? database.departments[index] : null;
@@ -1312,7 +1360,7 @@
 		}
 		function productForm(product = null) {
 			if (product && !isOwner()) { showToast('Seule Maman Nathalie peut modifier un article.'); return; }
-			openModal(product ? 'Modifier l’article' : 'Nouvel article', 'Renseignez le catalogue et ajoutez une photo si vous le souhaitez. Un premier stock peut être enregistré avec un achat.', `<form id="productForm"><div class="form-grid"><div class="field full"><label>Nom de l’article *</label><input name="name" required value="${escapeHtml(product?.name || '')}" placeholder="Ex. Chemise manches longues"></div><div class="field full"><label for="productPhoto">Photo de l’article (facultative)</label><input id="productPhoto" name="photoFile" type="file" accept="image/*"><img id="productPhotoPreview" class="product-photo-preview${product?.photo ? '' : ' hidden'}" src="${product?.photo && product.photo.startsWith('data:image/') ? escapeHtml(product.photo) : ''}" alt="Aperçu de la photo de l’article"></div><div class="field"><label>Catégorie</label><input name="category" value="${escapeHtml(product?.category || '')}" placeholder="Chemise, pantalon…"></div><div class="field"><label>Code / code-barres</label><input name="barcode" value="${escapeHtml(product?.barcode || '')}" placeholder="Scanner ou saisir le code"></div><div class="field"><label>Taille</label><input name="size" value="${escapeHtml(product?.size || '')}" placeholder="S, M, L…"></div><div class="field"><label>Couleur</label><input name="color" value="${escapeHtml(product?.color || '')}" placeholder="Noir, bleu…"></div><div class="field"><label>Prix d’achat unitaire ($) *</label><input name="cost" type="number" min="0" step="1" required value="${product?.cost ?? ''}"></div><div class="field"><label>Prix de vente unitaire ($) *</label><input name="price" type="number" min="0" step="1" required value="${product?.price ?? ''}"></div><div class="field"><label>Stock ${product ? 'actuel' : 'initial'} *</label><input name="stock" type="number" min="0" step="1" required value="${product?.stock ?? 0}" ${!isOwner() && !product ? 'readonly aria-describedby="initialStockHelp"' : ''}>${!isOwner() && !product ? '<small id="initialStockHelp" class="subtle">Enregistrez ensuite un achat pour augmenter le stock.</small>' : ''}</div><div class="field"><label>Boutique</label><select name="location">${locationOptions(product?.location || branchScope() || 'KINSHASA')}</select></div></div><div class="form-actions"><button type="button" class="btn secondary" data-close>Annuler</button><button class="btn" type="submit">${product ? 'Enregistrer' : 'Ajouter au catalogue'}</button></div></form>`);
+			openModal(product ? 'Modifier l’article' : 'Nouvel article', 'Renseignez le catalogue et ajoutez une photo si vous le souhaitez. Un premier stock peut être enregistré avec un achat.', `<form id="productForm"><div class="form-grid"><div class="field full"><label>Nom de l’article *</label><input name="name" required value="${escapeHtml(product?.name || '')}" placeholder="Ex. Chemise manches longues"></div><div class="field full"><label for="productPhoto">Photo de l’article (facultative)</label><input id="productPhoto" name="photoFile" type="file" accept="image/*"><img id="productPhotoPreview" class="product-photo-preview${product?.photo ? '' : ' hidden'}" src="${product?.photo && product.photo.startsWith('data:image/') ? escapeHtml(product.photo) : ''}" alt="Aperçu de la photo de l’article"></div><div class="field"><label>Catégorie</label><select name="category">${categoryOptions(product?.category || '')}</select></div><div class="field"><label>Code / code-barres</label><input name="barcode" value="${escapeHtml(product?.barcode || '')}" placeholder="Scanner ou saisir le code"></div><div class="field"><label>Taille</label><input name="size" value="${escapeHtml(product?.size || '')}" placeholder="S, M, L…"></div><div class="field"><label>Couleur</label><input name="color" value="${escapeHtml(product?.color || '')}" placeholder="Noir, bleu…"></div><div class="field"><label>Prix d’achat unitaire ($) *</label><input name="cost" type="number" min="0" step="1" required value="${product?.cost ?? ''}"></div><div class="field"><label>Prix de vente unitaire ($) *</label><input name="price" type="number" min="0" step="1" required value="${product?.price ?? ''}"></div><div class="field"><label>Stock ${product ? 'actuel' : 'initial'} *</label><input name="stock" type="number" min="0" step="1" required value="${product?.stock ?? 0}" ${!isOwner() && !product ? 'readonly aria-describedby="initialStockHelp"' : ''}>${!isOwner() && !product ? '<small id="initialStockHelp" class="subtle">Enregistrez ensuite un achat pour augmenter le stock.</small>' : ''}</div><div class="field"><label>Boutique</label><select name="location">${locationOptions(product?.location || branchScope() || 'KINSHASA')}</select></div></div><div class="form-actions"><button type="button" class="btn secondary" data-close>Annuler</button><button class="btn" type="submit">${product ? 'Enregistrer' : 'Ajouter au catalogue'}</button></div></form>`);
 			const form = document.getElementById('productForm');
 			const photoInput = document.getElementById('productPhoto');
 			const photoPreview = document.getElementById('productPhotoPreview');
@@ -1397,7 +1445,7 @@
 			const locationField = customer
 				? `<div class="field"><label>Boutique de référence</label><input value="${escapeHtml(customer.location)}" disabled><input name="location" type="hidden" value="${escapeHtml(customer.location)}"></div>`
 				: `<div class="field"><label>Boutique de référence</label><select name="location">${locationOptions(branchScope() || 'KINSHASA')}</select></div>`;
-			openModal(title, 'Coordonnées, matricule et boutique de référence.', `<form id="customerForm"><div class="form-grid"><div class="field"><label>Nom *</label><input name="lastName" required value="${value('lastName')}"></div><div class="field"><label>Prénom *</label><input name="firstName" required value="${value('firstName')}"></div><div class="field"><label>Matricule *</label><input name="matricule" required placeholder="Ex. JJM-001" value="${value('matricule')}"></div><div class="field"><label>Téléphone *</label><input name="phone" required type="tel" placeholder="Ex. +243…" value="${value('phone')}"></div><div class="field"><label>Fonction</label><input name="function" placeholder="Profession / activité" value="${value('function')}"></div><div class="field"><label>Département</label><select name="department">${departmentOptions(customer?.department || '')}</select></div><div class="field full"><label>Adresse</label><input name="address" placeholder="Commune, avenue, numéro" value="${value('address')}"></div>${locationField}</div><div class="form-actions"><button type="button" class="btn secondary" data-close>Annuler</button><button class="btn" type="submit">${customer ? 'Enregistrer les modifications' : 'Enregistrer le client'}</button></div></form>`);
+			openModal(title, 'Coordonnées, matricule et boutique de référence.', `<form id="customerForm"><div class="form-grid"><div class="field"><label>Nom *</label><input name="lastName" required value="${value('lastName')}"></div><div class="field"><label>Prénom *</label><input name="firstName" required value="${value('firstName')}"></div><div class="field"><label>Matricule *</label><input name="matricule" required placeholder="Ex. JJM-001" value="${value('matricule')}"></div><div class="field"><label>Téléphone *</label><input name="phone" required type="tel" placeholder="Ex. +243…" value="${value('phone')}"></div><div class="field"><label>Fonction</label><input name="function" placeholder="Profession / activité" value="${value('function')}"></div><div class="field full"><label>Adresse</label><input name="address" placeholder="Commune, avenue, numéro" value="${value('address')}"></div>${locationField}</div><div class="form-actions"><button type="button" class="btn secondary" data-close>Annuler</button><button class="btn" type="submit">${customer ? 'Enregistrer les modifications' : 'Enregistrer le client'}</button></div></form>`);
 			document.getElementById('customerForm').addEventListener('submit', async event => {
 				event.preventDefault();
 				const form = event.currentTarget;
@@ -1434,7 +1482,7 @@
 		}
 		function addCustomerDebt() {
 			const customers = visibleItems(database.customers);
-			openModal('Ajouter une dette', 'Enregistrez un montant dû par un client.', `<form id="debtForm"><div class="form-grid"><div class="field full"><label for="debtCustomer">Client *</label><select id="debtCustomer" name="customerId" required>${customers.length ? `<option value="">Choisir un client</option>${customers.map(customer => `<option value="${escapeHtml(customer.id)}">${escapeHtml(customerFullName(customer))} · ${escapeHtml(customer.matricule || 'Sans matricule')} · ${escapeHtml(customer.phone)}</option>`).join('')}` : ''}<option value="__new__">＋ Ajouter un nouveau client</option></select></div><div id="newDebtCustomerFields" class="form-grid field full ${customers.length ? 'hidden' : ''}"><div class="field"><label for="debtLastName">Nom *</label><input id="debtLastName" name="lastName" ${customers.length ? '' : 'required'}></div><div class="field"><label for="debtFirstName">Prénom *</label><input id="debtFirstName" name="firstName" ${customers.length ? '' : 'required'}></div><div class="field"><label for="debtMatricule">Matricule *</label><input id="debtMatricule" name="matricule" placeholder="Ex. JJM-001" ${customers.length ? '' : 'required'}></div><div class="field"><label for="debtPhone">Téléphone *</label><input id="debtPhone" name="phone" type="tel" placeholder="Ex. +243…" ${customers.length ? '' : 'required'}></div><div class="field"><label for="debtFunction">Fonction</label><input id="debtFunction" name="function" placeholder="Profession / activité"></div><div class="field"><label for="debtDepartment">Département</label><select id="debtDepartment" name="department">${departmentOptions()}</select></div><div class="field full"><label for="debtAddress">Adresse</label><input id="debtAddress" name="address" placeholder="Commune, avenue, numéro"></div><div class="field full"><label for="debtLocation">Boutique de référence</label><select id="debtLocation" name="location">${locationOptions(branchScope() || 'KINSHASA')}</select></div></div><div class="field full"><label for="debtDescription">Motif de la dette *</label><input id="debtDescription" name="description" required placeholder="Ex. Dette antérieure"></div><div class="field"><label for="debtAmount">Montant dû ($) *</label><input id="debtAmount" name="amount" type="number" min="1" step="1" required></div><div class="field"><label for="debtDate">Date de la dette *</label><input id="debtDate" name="date" type="date" value="${today()}" required></div><div class="field full"><label for="debtDueDate">Date prévue de régularisation</label><input id="debtDueDate" name="dueDate" type="date"></div></div><div class="form-actions"><button type="button" class="btn secondary" data-close>Annuler</button><button type="submit" class="btn">Ajouter la dette</button></div></form>`);
+			openModal('Ajouter une dette', 'Enregistrez un montant dû par un client.', `<form id="debtForm"><div class="form-grid"><div class="field full"><label for="debtCustomer">Client *</label><select id="debtCustomer" name="customerId" required>${customers.length ? `<option value="">Choisir un client</option>${customers.map(customer => `<option value="${escapeHtml(customer.id)}">${escapeHtml(customerFullName(customer))} · ${escapeHtml(customer.matricule || 'Sans matricule')} · ${escapeHtml(customer.phone)}</option>`).join('')}` : ''}<option value="__new__">＋ Ajouter un nouveau client</option></select></div><div id="newDebtCustomerFields" class="form-grid field full ${customers.length ? 'hidden' : ''}"><div class="field"><label for="debtLastName">Nom *</label><input id="debtLastName" name="lastName" ${customers.length ? '' : 'required'}></div><div class="field"><label for="debtFirstName">Prénom *</label><input id="debtFirstName" name="firstName" ${customers.length ? '' : 'required'}></div><div class="field"><label for="debtMatricule">Matricule *</label><input id="debtMatricule" name="matricule" placeholder="Ex. JJM-001" ${customers.length ? '' : 'required'}></div><div class="field"><label for="debtPhone">Téléphone *</label><input id="debtPhone" name="phone" type="tel" placeholder="Ex. +243…" ${customers.length ? '' : 'required'}></div><div class="field"><label for="debtFunction">Fonction</label><input id="debtFunction" name="function" placeholder="Profession / activité"></div><div class="field full"><label for="debtAddress">Adresse</label><input id="debtAddress" name="address" placeholder="Commune, avenue, numéro"></div><div class="field full"><label for="debtLocation">Boutique de référence</label><select id="debtLocation" name="location">${locationOptions(branchScope() || 'KINSHASA')}</select></div></div><div class="field full"><label for="debtDescription">Motif de la dette *</label><input id="debtDescription" name="description" required placeholder="Ex. Dette antérieure"></div><div class="field"><label for="debtAmount">Montant dû ($) *</label><input id="debtAmount" name="amount" type="number" min="1" step="1" required></div><div class="field"><label for="debtDate">Date de la dette *</label><input id="debtDate" name="date" type="date" value="${today()}" required></div><div class="field full"><label for="debtDueDate">Date prévue de régularisation</label><input id="debtDueDate" name="dueDate" type="date"></div></div><div class="form-actions"><button type="button" class="btn secondary" data-close>Annuler</button><button type="submit" class="btn">Ajouter la dette</button></div></form>`);
 			const form = document.getElementById('debtForm');
 			const customerSelect = document.getElementById('debtCustomer');
 			const newCustomerFields = document.getElementById('newDebtCustomerFields');
@@ -2397,6 +2445,9 @@
 			if (action === 'add-department') departmentForm();
 			if (action === 'edit-department') departmentForm(Number(button.dataset.index));
 			if (action === 'delete-department') deleteDepartment(Number(button.dataset.index));
+			if (action === 'add-category') categoryForm();
+			if (action === 'edit-category') categoryForm(Number(button.dataset.index));
+			if (action === 'delete-category') void deleteCategory(Number(button.dataset.index));
 			if (action === 'edit-expense') {
 				if (!isOwner()) { showToast('Seule Maman Nathalie peut modifier une dépense.'); return; }
 				const expense = database.expenses.find(item => item.id === itemId);
@@ -2477,6 +2528,10 @@
 			if (['reportMonth', 'reportYear', 'reportWeekDay'].includes(event.target.id)) renderPage();
 			const sort = event.target.closest('[data-list-sort]');
 			if (sort) updateList(sort.dataset.listSort);
+			if (event.target.id === 'productCategoryFilter') {
+				sessionStorage.setItem('jjm-shop-category-filter', event.target.value);
+				renderPage();
+			}
 		});
 		onAuthStateChanged(auth, user => {
 			if (loginAttemptInProgress) return;
